@@ -1,0 +1,18 @@
+{
+  "ticket": "T-002",
+  "lang": "node",
+  "model": "claude-haiku-5-5",
+  "started": "2026-12-23T20:07:08.718Z",
+  "seconds": 105.5,
+  "cost_usd": 0.058207749999999996,
+  "existing": {
+    "passed": 66,
+    "total": 66
+  },
+  "hidden": {
+    "passed": 78,
+    "total": 78
+  },
+  "agent_ok": true,
+  "error": null
+}
