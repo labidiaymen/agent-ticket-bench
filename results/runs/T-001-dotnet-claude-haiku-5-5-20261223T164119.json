@@ -1,0 +1,18 @@
+{
+  "ticket": "T-001",
+  "lang": "dotnet",
+  "model": "claude-haiku-5-5",
+  "started": "2026-12-23T16:41:19.605Z",
+  "seconds": 19.5,
+  "cost_usd": 0.010020590000000001,
+  "existing": {
+    "passed": 11,
+    "total": 11
+  },
+  "hidden": {
+    "passed": 8,
+    "total": 8
+  },
+  "agent_ok": true,
+  "error": null
+}
