@@ -13,6 +13,7 @@ It records pass counts, wall time and cost for every run.
 - .NET SDK 8 (`dotnet` on `PATH`)
 - Node 22 (tests use the built-in `node:test` runner, no npm install)
 - The `claude` CLI on PATH (only for `run`)
+- `git` on PATH (only for `run`)
 
 The first run downloads dependencies (Maven: JUnit and plugins, NuGet: xunit packages). Nothing else needs a network.
 
@@ -27,6 +28,16 @@ T-002: let customers cancel part of an order. A feature in an order and inventor
 - There are conventions to follow. The code has its own money type and rounding, domain errors with codes, events on a bus, and a naming style per language. The ticket's contract fixes the public names and the hidden tests call them.
 - The hidden tests re-run the existing suite. Before the hidden run the test folder is reset to the original one, then 25 acceptance tests are added. The hidden count is those 25 plus the 53 existing tests, so 78. Breaking old behaviour fails the hidden run, and so does editing or deleting the old tests.
 
+Every model solved T-001 and T-002 in full. Both tickets spell out every rule, and the hidden tests check exactly those rules.
+
+T-003: a bug report from customer support. It uses the same service as T-002, before the T-002 feature. Finding the problem is part of the work. It is harder than T-002 in three ways:
+
+- The ticket gives only the symptom. It tells what support and finance saw, with reproductions and the figures they expected. It does not name a module, a function or a cause.
+- The cause is in a different module from the symptom. The agent has to trace the figures back through the code to where they go wrong.
+- There is a tempting wrong fix. A patch where the symptom shows makes the ticket's reproductions pass. The same faulty code is also reached through other paths, and the hidden tests go through those too. Only a fix at the cause passes them all.
+
+The existing tests pass with the bug present. The hidden run is the 53 existing tests plus 12 acceptance tests, so 65.
+
 ## Commands
 
 ```
@@ -37,7 +48,7 @@ node run.mjs summary --all [--results-dir <dir>]
 ```
 
 - `selftest`: per ticket and language, in a temp copy: the buggy code passes all existing tests and fails hidden tests. With `solution/` applied, existing and hidden tests all pass. Prints PASS/FAIL per check, exits non-zero on any failure. Run it before trusting any result.
-- `run`: copies `tickets/<ticket>/<lang>/` to `results/work/<ticket>-<lang>-<model>-<timestamp>/` (tickets are never modified), runs `claude -p ... --model <model> --output-format json --dangerously-skip-permissions --max-turns <n>` there, then runs the existing tests, copies in the hidden tests and runs them. Always writes a record, even when a step fails (the failure goes in `error`). The prompt is the ticket text plus instructions, sent on stdin. `n` is `maxTurns` from the ticket's `ticket.json`. The `CLAUDECODE` and `CLAUDE_CODE_*` env vars are removed so nested claude starts.
+- `run`: copies `tickets/<ticket>/<lang>/` to `results/work/<ticket>-<lang>-<model>-<timestamp>/` (tickets are never modified) and makes the copy a git repository with one baseline commit, so git in the work copy shows no other history. It then runs `claude -p ... --model <model> --output-format json --dangerously-skip-permissions --max-turns <n>` there, then runs the existing tests, copies in the hidden tests and runs them. Always writes a record, even when a step fails (the failure goes in `error`). The prompt is the ticket text plus instructions, sent on stdin. `n` is `maxTurns` from the ticket's `ticket.json`. The `CLAUDECODE` and `CLAUDE_CODE_*` env vars are removed so nested claude starts.
 - `--agent-cmd "<command>"`: run this command instead of `claude`, for testing the pipeline without a model. It runs through the shell in the work copy and gets the same prompt on stdin. The env vars `ATB_TICKET_DIR`, `ATB_LANG` and `ATB_WORK` point at the ticket folder, the language and the work copy. If it prints a JSON object like `claude --output-format json` does (`total_cost_usd`, `is_error`), that is used. The record gets an `agent_cmd` field. Use it with `--results-dir` so stand-in runs do not land in `results/`.
 - `--results-dir <dir>`: write work copies, logs and records under this folder instead of `results/`.
 - `summary`: plain-text table of `results/runs/*.json` for one model (or all), with a totals line.

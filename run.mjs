@@ -320,6 +320,24 @@ async function selftest() {
 
 // ---------- run ----------
 
+/**
+ * Makes the work copy a git repository with a single baseline commit. Git in the work copy then
+ * stops there and never shows the bench repository's history, which holds the hidden tests and
+ * the solutions.
+ */
+async function gitBaseline(dir) {
+  const env = { ...process.env, GIT_AUTHOR_NAME: 'bench', GIT_AUTHOR_EMAIL: 'bench@localhost',
+    GIT_COMMITTER_NAME: 'bench', GIT_COMMITTER_EMAIL: 'bench@localhost' };
+  for (const args of [
+    ['-c', 'init.defaultBranch=main', 'init', '-q'],
+    ['add', '-A'],
+    ['-c', 'commit.gpgsign=false', 'commit', '-q', '--no-verify', '-m', 'baseline'],
+  ]) {
+    const r = await exec('git', args, { cwd: dir, env, shell: true });
+    if (r.code !== 0) throw new Error(`git ${args.filter((a) => !a.includes('=')).join(' ')} failed: ${r.out.slice(0, 300)}`);
+  }
+}
+
 async function runTicket(opts) {
   const { ticket, lang, model } = opts;
   const agentCmd = typeof opts['agent-cmd'] === 'string' ? opts['agent-cmd'] : null;
@@ -331,7 +349,8 @@ async function runTicket(opts) {
   const t = loadTicket(ticketDir);
   const cfg = t.lang(lang);
   const id = `${ticket}-${lang}-${safe(model)}-${stamp()}`;
-  const work = path.join(RESULTS, 'work', id);
+  // Outside the bench repo, so the agent cannot reach tickets/*/hidden or solution from its folder.
+  const work = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'atb-work-')), id);
   const rec = {
     ticket, lang, model, started: new Date().toISOString(), seconds: 0, cost_usd: null,
     existing: { passed: 0, total: 0 }, hidden: { passed: 0, total: 0 }, agent_ok: false, error: null,
@@ -342,6 +361,7 @@ async function runTicket(opts) {
 
   await step('setup', async () => {
     copyProject(path.join(ticketDir, lang), work);
+    await gitBaseline(work);
   });
 
   await step('agent', async () => {

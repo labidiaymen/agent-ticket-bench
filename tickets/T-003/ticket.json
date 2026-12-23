@@ -1,0 +1,25 @@
+{
+  "id": "T-003",
+  "title": "Some German orders are one cent short",
+  "task": "Find the cause of the problem described in this ticket in the project in the current folder and fix it there. Keep the existing behaviour of the service.",
+  "maxTurns": 100,
+  "timeoutMinutes": 60,
+  "langs": {
+    "java": {
+      "testCommand": "mvn test",
+      "hidden": { "withExisting": true, "testRoot": "src/test" }
+    },
+    "dotnet": {
+      "testCommand": "dotnet test",
+      "testProject": "tests/OrderHub.Tests/OrderHub.Tests.csproj",
+      "hidden": { "withExisting": true, "testRoot": "tests/OrderHub.Tests" }
+    },
+    "node": {
+      "testCommand": "npm test",
+      "testDir": "test",
+      "testFiles": "\\.test\\.js$",
+      "recursive": true,
+      "hidden": { "withExisting": true, "testRoot": "test", "files": ["acceptance/order-amounts.test.js"] }
+    }
+  }
+}
