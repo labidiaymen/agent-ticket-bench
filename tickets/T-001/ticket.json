@@ -1,0 +1,25 @@
+{
+  "id": "T-001",
+  "title": "Stacked discount codes give the wrong total",
+  "task": "Fix the bug described in this ticket in the project in the current folder.",
+  "maxTurns": 40,
+  "timeoutMinutes": 45,
+  "langs": {
+    "java": {
+      "testCommand": "mvn test",
+      "hidden": { "mavenTest": "HiddenDiscountsTest" }
+    },
+    "dotnet": {
+      "testCommand": "dotnet test Shop.Tests",
+      "testProject": "Shop.Tests/Shop.Tests.csproj",
+      "hidden": { "filter": "FullyQualifiedName~HiddenDiscountsTests" }
+    },
+    "node": {
+      "testCommand": "node --test",
+      "testDir": "test",
+      "testFiles": "\\.(test\\.)?[mc]?js$",
+      "recursive": false,
+      "hidden": { "files": ["hidden.test.js"] }
+    }
+  }
+}

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // agent-ticket-bench runner. Node 22 ESM, no dependencies.
-// Commands: selftest | run --ticket T --lang L --model M | summary --model M | --all
+// Commands: selftest | run --ticket T --lang L --model M [--agent-cmd C] [--results-dir D] | summary --model M | --all
+// Per-ticket details (test command, how to pick the hidden tests) come from tickets/<id>/ticket.json.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const TICKETS = path.join(ROOT, 'tickets');
-const RESULTS = path.join(ROOT, 'results');
+let RESULTS = path.join(ROOT, 'results');
 const LANGS = ['java', 'dotnet', 'node'];
 const IS_WIN = process.platform === 'win32';
 const COPY_SKIP = new Set(['bin', 'obj', 'target', 'node_modules']);
@@ -41,16 +42,19 @@ function killTree(child) {
   } catch { /* ignore */ }
 }
 
-/** Run a command, collect output. Never rejects. shell=true for .cmd files on Windows. */
-function exec(cmd, args, { cwd, env, input, timeoutMs = 20 * 60 * 1000, shell = false } = {}) {
+/**
+ * Run a command, collect output. Never rejects. shell=true for .cmd files on Windows.
+ * forceShell=true runs cmd as a whole command line through the shell on every platform (--agent-cmd).
+ */
+function exec(cmd, args, { cwd, env, input, timeoutMs = 20 * 60 * 1000, shell = false, forceShell = false } = {}) {
   return new Promise((resolve) => {
     let out = '';
     let timedOut = false;
     let child;
     try {
       const useShell = shell && IS_WIN;
-      child = spawn(useShell ? quote(cmd) : cmd, useShell ? args.map(quote) : args, {
-        cwd, env, shell: useShell, windowsHide: true,
+      child = spawn(useShell && !forceShell ? quote(cmd) : cmd, useShell ? args.map(quote) : args, {
+        cwd, env, shell: useShell || forceShell, windowsHide: true,
         stdio: [input !== undefined ? 'pipe' : 'ignore', 'pipe', 'pipe'],
       });
     } catch (e) {
@@ -87,6 +91,21 @@ function stamp() {
 }
 const safe = (s) => String(s).replace(/[^\w.-]+/g, '_');
 
+// ---------- ticket config ----------
+
+/** Reads tickets/<id>/ticket.json. Returns the ticket config with `lang(name)` for one language's block. */
+function loadTicket(ticketDir) {
+  const file = path.join(ticketDir, 'ticket.json');
+  if (!fs.existsSync(file)) throw new Error(`missing ${file}`);
+  const t = JSON.parse(fs.readFileSync(file, 'utf8'));
+  t.lang = (lang) => {
+    const c = t.langs && t.langs[lang];
+    if (!c) throw new Error(`${file} has no "langs.${lang}" block`);
+    return { ...c, hidden: c.hidden || {} };
+  };
+  return t;
+}
+
 // ---------- tool environment ----------
 
 /** True when dir looks like a JDK of major version 21 or newer (reads its "release" file). */
@@ -101,10 +120,14 @@ function toolEnv(lang) {
   const env = { ...process.env };
   const pathKey = Object.keys(env).find((k) => k.toLowerCase() === 'path') || 'PATH';
   if (lang === 'java') {
-    const jdk = jdk21(process.env.JAVA_HOME) ? process.env.JAVA_HOME : 'E:\\tools\\jdk-21.0.13.1+2';
-    const mvn = process.env.MAVEN_HOME || 'E:\\tools\\apache-maven-3.9.9';
-    env.JAVA_HOME = jdk;
-    env[pathKey] = [path.join(jdk, 'bin'), path.join(mvn, 'bin'), env[pathKey] || ''].join(path.delimiter);
+    // The E:\tools defaults are the owner's Windows install. Elsewhere java and mvn come from PATH
+    // unless JAVA_HOME (a JDK 21 or newer) or MAVEN_HOME say otherwise.
+    const jdk = jdk21(process.env.JAVA_HOME) ? process.env.JAVA_HOME : (IS_WIN ? 'E:\\tools\\jdk-21.0.13.1+2' : null);
+    const mvn = process.env.MAVEN_HOME || (IS_WIN ? 'E:\\tools\\apache-maven-3.9.9' : null);
+    const bins = [];
+    if (jdk) { env.JAVA_HOME = jdk; bins.push(path.join(jdk, 'bin')); } else delete env.JAVA_HOME; // an older JDK there would break the build
+    if (mvn) bins.push(path.join(mvn, 'bin'));
+    env[pathKey] = [...bins, env[pathKey] || ''].join(path.delimiter);
   }
   if (lang === 'dotnet') {
     env.DOTNET_CLI_TELEMETRY_OPTOUT = '1';
@@ -128,20 +151,36 @@ function attr(tag, name) {
   return m ? Number(m[1]) : 0;
 }
 
+const slash = (p) => p.split(path.sep).join('/');
+
+/** Node test files under cfg.testDir, as paths relative to the project (top level only unless cfg.recursive). */
+function nodeTestFiles(dir, cfg) {
+  const testDir = path.join(dir, cfg.testDir || 'test');
+  if (!fs.existsSync(testDir)) return [];
+  const re = new RegExp(cfg.testFiles || '\\.(test\\.)?[mc]?js$');
+  const names = cfg.recursive ? listFiles(testDir) : fs.readdirSync(testDir);
+  return names.filter((n) => re.test(n)).map((n) => path.join(cfg.testDir || 'test', n));
+}
+
 /**
  * Run the tests of one kind ('existing' or 'hidden') in dir. Returns {passed,total,log}.
  * 'existing' must be run BEFORE hidden tests are copied in.
+ * 'hidden' runs only the hidden tests, or the whole suite when the ticket sets hidden.withExisting.
  */
 async function runTests(lang, dir, kind, ticketDir) {
+  const cfg = loadTicket(ticketDir).lang(lang);
+  const hid = cfg.hidden;
+  const onlyHidden = kind === 'hidden' && !hid.withExisting;
   const env = toolEnv(lang);
-  const hiddenFallbackTotal = () => declaredCount(lang, path.join(ticketDir, 'hidden', lang));
+  const hiddenFallbackTotal = () => declaredCount(lang, path.join(ticketDir, 'hidden', lang)) +
+    (hid.withExisting ? declaredCount(lang, path.join(ticketDir, lang, hid.testRoot)) : 0);
   let passed = 0, total = 0, log = '';
 
   if (lang === 'java') {
     const reports = path.join(dir, 'target', 'surefire-reports');
     fs.rmSync(reports, { recursive: true, force: true });
     const args = ['-B', '-q', 'test'];
-    if (kind === 'hidden') args.push('-Dtest=HiddenDiscountsTest', '-Dsurefire.failIfNoSpecifiedTests=false');
+    if (onlyHidden && hid.mavenTest) args.push(`-Dtest=${hid.mavenTest}`, '-Dsurefire.failIfNoSpecifiedTests=false');
     const r = await exec('mvn', args, { cwd: dir, env, shell: true });
     log = r.out;
     if (fs.existsSync(reports)) {
@@ -154,9 +193,9 @@ async function runTests(lang, dir, kind, ticketDir) {
     }
   } else if (lang === 'dotnet') {
     const resDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atb-trx-'));
-    const args = ['test', path.join('Shop.Tests', 'Shop.Tests.csproj'), '--nologo',
+    const args = ['test', path.join(...cfg.testProject.split('/')), '--nologo',
       '--logger', 'trx;LogFileName=r.trx', '--results-directory', resDir];
-    if (kind === 'hidden') args.push('--filter', 'FullyQualifiedName~HiddenDiscountsTests');
+    if (onlyHidden && hid.filter) args.push('--filter', hid.filter);
     const r = await exec('dotnet', args, { cwd: dir, env });
     log = r.out;
     for (const f of fs.readdirSync(resDir).filter((n) => n.endsWith('.trx'))) {
@@ -168,10 +207,12 @@ async function runTests(lang, dir, kind, ticketDir) {
     }
     fs.rmSync(resDir, { recursive: true, force: true });
   } else {
-    const testDir = path.join(dir, 'test');
-    let files = fs.existsSync(testDir) ? fs.readdirSync(testDir).filter((n) => /\.(test\.)?[mc]?js$/.test(n)) : [];
-    files = files.filter((n) => (kind === 'hidden') === (n === 'hidden.test.js'));
-    files = files.map((n) => path.join('test', n));
+    const hiddenFiles = new Set(hid.files || []);
+    const prefix = slash(cfg.testDir || 'test') + '/';
+    const isHidden = (f) => hiddenFiles.has(slash(f).slice(prefix.length));
+    let files = nodeTestFiles(dir, cfg);
+    if (kind === 'existing') files = files.filter((f) => !isHidden(f));
+    else if (onlyHidden) files = files.filter(isHidden);
     if (files.length) {
       const r = await exec(process.execPath, ['--test', '--test-reporter=tap', ...files], { cwd: dir, env });
       log = r.out;
@@ -188,15 +229,45 @@ async function runTests(lang, dir, kind, ticketDir) {
   return { passed, total, log };
 }
 
+/** Delete every file under dir except build outputs (bin, obj, target, node_modules). */
+function clearSources(dir) {
+  if (!fs.existsSync(dir)) return;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (COPY_SKIP.has(e.name)) continue;
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) { clearSources(p); if (!fs.readdirSync(p).length) fs.rmdirSync(p); }
+    else fs.rmSync(p, { force: true });
+  }
+}
+
+/**
+ * Copy the hidden tests over the work copy. With hidden.withExisting the test tree is first reset to
+ * the ticket's original one, so the hidden run is the untouched existing suite plus the hidden tests.
+ */
 function addHidden(lang, dir, ticketDir) {
+  const hid = loadTicket(ticketDir).lang(lang).hidden;
+  if (hid.withExisting) {
+    const root = path.join(dir, ...hid.testRoot.split('/'));
+    clearSources(root);
+    copyProject(path.join(ticketDir, lang, ...hid.testRoot.split('/')), root);
+    if (lang === 'java') fs.rmSync(path.join(dir, 'target', 'test-classes'), { recursive: true, force: true });
+  }
   fs.cpSync(path.join(ticketDir, 'hidden', lang), dir, { recursive: true, force: true });
 }
 
+/** Undo addHidden: hidden files that overlay a project file get the original back, the others are deleted. */
 function removeHidden(lang, dir, ticketDir) {
-  for (const rel of listFiles(path.join(ticketDir, 'hidden', lang))) fs.rmSync(path.join(dir, rel), { force: true });
-  if (lang === 'java') {
-    const cls = path.join(dir, 'target', 'test-classes', 'bench');
-    if (fs.existsSync(cls)) for (const n of fs.readdirSync(cls)) if (n.startsWith('Hidden')) fs.rmSync(path.join(cls, n), { force: true });
+  for (const rel of listFiles(path.join(ticketDir, 'hidden', lang))) {
+    const orig = path.join(ticketDir, lang, rel);
+    if (fs.existsSync(orig)) fs.copyFileSync(orig, path.join(dir, rel));
+    else fs.rmSync(path.join(dir, rel), { force: true });
+    if (lang === 'java' && rel.endsWith('.java')) { // compiled hidden tests would still be run by surefire
+      const m = slash(rel).match(/^src\/test\/java\/(.*)\/([^/]+)\.java$/);
+      const cls = m && path.join(dir, 'target', 'test-classes', ...m[1].split('/'));
+      if (cls && fs.existsSync(cls)) {
+        for (const n of fs.readdirSync(cls)) if (n === `${m[2]}.class` || n.startsWith(`${m[2]}$`)) fs.rmSync(path.join(cls, n), { force: true });
+      }
+    }
   }
 }
 
@@ -251,17 +322,21 @@ async function selftest() {
 
 async function runTicket(opts) {
   const { ticket, lang, model } = opts;
+  const agentCmd = typeof opts['agent-cmd'] === 'string' ? opts['agent-cmd'] : null;
   if (!ticket || !LANGS.includes(lang) || !model || model === true) {
-    console.error('usage: node run.mjs run --ticket T-001 --lang <java|dotnet|node> --model <model>');
+    console.error('usage: node run.mjs run --ticket T-001 --lang <java|dotnet|node> --model <model> [--agent-cmd "<command>"] [--results-dir <dir>]');
     process.exit(2);
   }
   const ticketDir = path.join(TICKETS, ticket);
+  const t = loadTicket(ticketDir);
+  const cfg = t.lang(lang);
   const id = `${ticket}-${lang}-${safe(model)}-${stamp()}`;
   const work = path.join(RESULTS, 'work', id);
   const rec = {
     ticket, lang, model, started: new Date().toISOString(), seconds: 0, cost_usd: null,
     existing: { passed: 0, total: 0 }, hidden: { passed: 0, total: 0 }, agent_ok: false, error: null,
   };
+  if (agentCmd) rec.agent_cmd = agentCmd;
   const errors = [];
   const step = async (name, fn) => { try { await fn(); } catch (e) { errors.push(`${name}: ${e.message || e}`); } };
 
@@ -271,17 +346,25 @@ async function runTicket(opts) {
 
   await step('agent', async () => {
     const ticketText = fs.readFileSync(path.join(ticketDir, 'ticket.md'), 'utf8');
-    const testCmd = { java: 'mvn test', dotnet: 'dotnet test Shop.Tests', node: 'node --test' }[lang];
-    const prompt = `${ticketText}\n\n---\nFix the bug described in this ticket in the project in the current folder. ` +
-      `Run the existing tests (${testCmd}) before you finish. Do not look outside this folder.`;
+    const task = t.task || 'Fix the bug described in this ticket in the project in the current folder.';
+    const prompt = `${ticketText}\n\n---\n${task} ` +
+      `Run the existing tests (${cfg.testCommand}) before you finish. Do not look outside this folder.`;
     const env = { ...toolEnv(lang) };
     delete env.CLAUDECODE;
     for (const k of Object.keys(env)) if (k.startsWith('CLAUDE_CODE_')) delete env[k];
+    const timeoutMs = (t.timeoutMinutes || 45) * 60 * 1000;
     const t0 = Date.now();
     // Prompt goes through stdin (same as `claude -p "<prompt>"`, avoids shell quoting of a multi-line prompt).
-    const r = await exec('claude', ['-p', '--model', model, '--output-format', 'json',
-      '--dangerously-skip-permissions', '--max-turns', '40'],
-    { cwd: work, env, input: prompt, timeoutMs: 45 * 60 * 1000, shell: true });
+    // --agent-cmd runs a stand-in through the shell instead, with the same stdin and these env vars.
+    const r = agentCmd
+      ? await exec(agentCmd, [], {
+        cwd: work, input: prompt, timeoutMs,
+        env: { ...env, ATB_TICKET_DIR: ticketDir, ATB_LANG: lang, ATB_WORK: work },
+        forceShell: true,
+      })
+      : await exec('claude', ['-p', '--model', model, '--output-format', 'json',
+        '--dangerously-skip-permissions', '--max-turns', String(t.maxTurns || 40)],
+      { cwd: work, env, input: prompt, timeoutMs, shell: true });
     rec.seconds = Math.round((Date.now() - t0) / 100) / 10;
     fs.mkdirSync(path.join(RESULTS, 'logs'), { recursive: true });
     fs.writeFileSync(path.join(RESULTS, 'logs', `${id}.agent.txt`), r.out);
@@ -366,10 +449,12 @@ function summary(opts) {
 
 const [cmd, ...rest] = process.argv.slice(2);
 const opts = parseArgs(rest);
+if (typeof opts['results-dir'] === 'string') RESULTS = path.resolve(opts['results-dir']);
 if (cmd === 'selftest') await selftest();
 else if (cmd === 'run') await runTicket(opts);
 else if (cmd === 'summary') summary(opts);
 else {
-  console.error('usage:\n  node run.mjs selftest\n  node run.mjs run --ticket T-001 --lang <java|dotnet|node> --model <model>\n  node run.mjs summary --model <model> | --all');
+  console.error('usage:\n  node run.mjs selftest\n  node run.mjs run --ticket T-001 --lang <java|dotnet|node> --model <model> [--agent-cmd "<command>"] [--results-dir <dir>]\n' +
+    '  node run.mjs summary --model <model> | --all [--results-dir <dir>]');
   process.exit(2);
 }
