@@ -1,0 +1,18 @@
+{
+  "ticket": "T-002",
+  "lang": "node",
+  "model": "claude-opus-5-5",
+  "started": "2026-12-24T11:20:58.028Z",
+  "seconds": 112.1,
+  "cost_usd": 0.9165079999999999,
+  "existing": {
+    "passed": 66,
+    "total": 66
+  },
+  "hidden": {
+    "passed": 78,
+    "total": 78
+  },
+  "agent_ok": true,
+  "error": null
+}

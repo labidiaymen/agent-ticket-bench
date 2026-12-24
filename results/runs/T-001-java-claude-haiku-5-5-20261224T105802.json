@@ -1,0 +1,18 @@
+{
+  "ticket": "T-001",
+  "lang": "java",
+  "model": "claude-haiku-5-5",
+  "started": "2026-12-24T10:58:02.349Z",
+  "seconds": 33.9,
+  "cost_usd": 0.01079675,
+  "existing": {
+    "passed": 10,
+    "total": 10
+  },
+  "hidden": {
+    "passed": 8,
+    "total": 8
+  },
+  "agent_ok": true,
+  "error": null
+}

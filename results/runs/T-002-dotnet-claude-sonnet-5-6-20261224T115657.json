@@ -1,0 +1,18 @@
+{
+  "ticket": "T-002",
+  "lang": "dotnet",
+  "model": "claude-sonnet-5-6",
+  "started": "2026-12-24T11:56:57.798Z",
+  "seconds": 67.2,
+  "cost_usd": 0.4003593,
+  "existing": {
+    "passed": 65,
+    "total": 65
+  },
+  "hidden": {
+    "passed": 78,
+    "total": 78
+  },
+  "agent_ok": true,
+  "error": null
+}

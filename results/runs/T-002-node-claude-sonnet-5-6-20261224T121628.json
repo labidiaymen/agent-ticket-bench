@@ -1,0 +1,18 @@
+{
+  "ticket": "T-002",
+  "lang": "node",
+  "model": "claude-sonnet-5-6",
+  "started": "2026-12-24T12:16:28.835Z",
+  "seconds": 68.5,
+  "cost_usd": 0.3833526,
+  "existing": {
+    "passed": 63,
+    "total": 63
+  },
+  "hidden": {
+    "passed": 78,
+    "total": 78
+  },
+  "agent_ok": true,
+  "error": null
+}

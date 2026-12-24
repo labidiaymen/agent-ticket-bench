@@ -1,0 +1,18 @@
+{
+  "ticket": "T-001",
+  "lang": "dotnet",
+  "model": "claude-opus-5-5",
+  "started": "2026-12-24T11:39:19.269Z",
+  "seconds": 73.7,
+  "cost_usd": 0.266517,
+  "existing": {
+    "passed": 11,
+    "total": 11
+  },
+  "hidden": {
+    "passed": 8,
+    "total": 8
+  },
+  "agent_ok": true,
+  "error": null
+}
