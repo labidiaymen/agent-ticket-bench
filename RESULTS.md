@@ -1,50 +1,65 @@
 # Results
 
-Ticket T-001, one run per model and language, run on 2026-12-23. The raw records are in `results/runs/`.
+Runner: each run works in its own temp folder outside the repo, with one baseline commit, so the agent cannot reach the hidden tests or the solutions. Three tickets (T-001, T-002, T-003), three languages (java, dotnet, node), four models, three runs per cell: 108 runs, run one after another on 2026-12-24. Every cell below is the median of its 3 runs for time and cost. Hidden tests are the tests the agent never saw. Run records are in `results/runs/`.
 
-Hidden = tests the agent never saw. Existing = the project's own tests (the agents added some, so the counts are 10 or 11).
+Older runs from the first runner, where the agent's folder was inside the repo and could see the hidden tests, are kept in `results/archive/old-runner/` and are not shown here.
 
-| Model | Language | Hidden | Existing | Seconds | Cost USD |
+## Totals
+
+| Model | Runs | Hidden tests passed | Total cost (USD) |
+|---|---|---|---|
+| claude-opus-5-6 | 27 | 27 of 27 runs fully passed | 14.54 |
+| claude-opus-5-5 | 27 | 27 of 27 runs fully passed | 16.10 |
+| claude-sonnet-5-6 | 27 | 27 of 27 runs fully passed | 7.30 |
+| claude-haiku-5-5 | 27 | 27 of 27 runs fully passed | 0.98 |
+| All | 108 | 108 of 108 | 38.93 |
+
+No run needed a rerun for a tooling reason.
+
+## Median per model, ticket and language
+
+| Ticket | Language | Model | Median time (s) | Median cost (USD) | Hidden tests passed (3 runs) |
 |---|---|---|---|---|---|
-| claude-opus-5-6 | java | 8/8 | 10/10 | 25.4 | 0.3148 |
-| claude-opus-5-6 | dotnet | 8/8 | 11/11 | 17.9 | 0.2934 |
-| claude-opus-5-6 | node | 8/8 | 10/10 | 13.8 | 0.2901 |
-| claude-opus-5-5 | java | 8/8 | 10/10 | 41.6 | 0.3382 |
-| claude-opus-5-5 | dotnet | 8/8 | 11/11 | 668.0 | 0.5156 |
-| claude-opus-5-5 | node | 8/8 | 10/10 | 22.1 | 0.3060 |
-| claude-sonnet-5-6 | java | 8/8 | 10/10 | 26.4 | 0.1771 |
-| claude-sonnet-5-6 | dotnet | 8/8 | 11/11 | 19.6 | 0.1653 |
-| claude-sonnet-5-6 | node | 8/8 | 10/10 | 13.1 | 0.1528 |
-| claude-haiku-5-5 | java | 8/8 | 10/10 | 25.8 | 0.0103 |
-| claude-haiku-5-5 | dotnet | 8/8 | 11/11 | 19.5 | 0.0100 |
-| claude-haiku-5-5 | node | 8/8 | 11/11 | 16.7 | 0.0103 |
+| T-001 | java | claude-opus-5-6 | 26.9 | 0.3184 | 8/8 in 3 of 3 |
+| T-001 | java | claude-opus-5-5 | 38.2 | 0.3269 | 8/8 in 3 of 3 |
+| T-001 | java | claude-sonnet-5-6 | 27.0 | 0.1703 | 8/8 in 3 of 3 |
+| T-001 | java | claude-haiku-5-5 | 26.8 | 0.0113 | 8/8 in 3 of 3 |
+| T-001 | dotnet | claude-opus-5-6 | 19.9 | 0.3254 | 8/8 in 3 of 3 |
+| T-001 | dotnet | claude-opus-5-5 | 73.7 | 0.3137 | 8/8 in 3 of 3 |
+| T-001 | dotnet | claude-sonnet-5-6 | 20.2 | 0.1719 | 8/8 in 3 of 3 |
+| T-001 | dotnet | claude-haiku-5-5 | 20.5 | 0.0108 | 8/8 in 3 of 3 |
+| T-001 | node | claude-opus-5-6 | 13.7 | 0.3151 | 8/8 in 3 of 3 |
+| T-001 | node | claude-opus-5-5 | 21.2 | 0.3141 | 8/8 in 3 of 3 |
+| T-001 | node | claude-sonnet-5-6 | 15.7 | 0.1685 | 8/8 in 3 of 3 |
+| T-001 | node | claude-haiku-5-5 | 17.5 | 0.0107 | 8/8 in 3 of 3 |
+| T-002 | java | claude-opus-5-6 | 106.4 | 0.8800 | 78/78 in 3 of 3 |
+| T-002 | java | claude-opus-5-5 | 147.3 | 0.9911 | 78/78 in 3 of 3 |
+| T-002 | java | claude-sonnet-5-6 | 82.0 | 0.4233 | 78/78 in 3 of 3 |
+| T-002 | java | claude-haiku-5-5 | 179.0 | 0.0925 | 78/78 in 3 of 3 |
+| T-002 | dotnet | claude-opus-5-6 | 94.4 | 0.8335 | 78/78 in 3 of 3 |
+| T-002 | dotnet | claude-opus-5-5 | 130.1 | 0.9902 | 78/78 in 3 of 3 |
+| T-002 | dotnet | claude-sonnet-5-6 | 71.2 | 0.4004 | 78/78 in 3 of 3 |
+| T-002 | dotnet | claude-haiku-5-5 | 143.1 | 0.1018 | 78/78 in 3 of 3 |
+| T-002 | node | claude-opus-5-6 | 78.0 | 0.7846 | 78/78 in 3 of 3 |
+| T-002 | node | claude-opus-5-5 | 123.4 | 0.9675 | 78/78 in 3 of 3 |
+| T-002 | node | claude-sonnet-5-6 | 64.3 | 0.3834 | 78/78 in 3 of 3 |
+| T-002 | node | claude-haiku-5-5 | 114.0 | 0.0689 | 78/78 in 3 of 3 |
+| T-003 | java | claude-opus-5-6 | 42.5 | 0.4822 | 65/65 in 3 of 3 |
+| T-003 | java | claude-opus-5-5 | 58.7 | 0.4701 | 65/65 in 3 of 3 |
+| T-003 | java | claude-sonnet-5-6 | 41.3 | 0.2335 | 65/65 in 3 of 3 |
+| T-003 | java | claude-haiku-5-5 | 39.4 | 0.0142 | 65/65 in 3 of 3 |
+| T-003 | dotnet | claude-opus-5-6 | 33.9 | 0.5012 | 65/65 in 3 of 3 |
+| T-003 | dotnet | claude-opus-5-5 | 42.0 | 0.4622 | 65/65 in 3 of 3 |
+| T-003 | dotnet | claude-sonnet-5-6 | 37.2 | 0.2473 | 65/65 in 3 of 3 |
+| T-003 | dotnet | claude-haiku-5-5 | 30.9 | 0.0152 | 65/65 in 3 of 3 |
+| T-003 | node | claude-opus-5-6 | 25.7 | 0.4410 | 65/65 in 3 of 3 |
+| T-003 | node | claude-opus-5-5 | 40.6 | 0.4389 | 65/65 in 3 of 3 |
+| T-003 | node | claude-sonnet-5-6 | 25.4 | 0.2309 | 65/65 in 3 of 3 |
+| T-003 | node | claude-haiku-5-5 | 27.1 | 0.0136 | 65/65 in 3 of 3 |
 
-Totals: opus-5-6 $0.898, opus-5-5 $1.160, sonnet-5-6 $0.495, haiku-5-5 $0.031.
+## Notes
 
-Notes:
-- Every run fixed the bug, so this ticket does not separate the models on correctness.
-- The opus-5-5 dotnet run took 668 seconds; the cause was not investigated.
-- One run per cell on one easy ticket, so the time and cost gaps are weak evidence.
-
-## T-002 (order and inventory service, partial cancellation)
-
-One run per model and language, run on 2026-12-23. 78 hidden tests, the existing counts include tests the agents added.
-
-| Model | Language | Hidden | Existing | Seconds | Cost USD |
-|---|---|---|---|---|---|
-| claude-opus-5-6 | java | 78/78 | 64/64 | 123.8 | 0.8787 |
-| claude-opus-5-6 | dotnet | 78/78 | 70/70 | 87.0 | 0.7891 |
-| claude-opus-5-6 | node | 78/78 | 61/61 | 70.5 | 0.7656 |
-| claude-opus-5-5 | java | 78/78 | 61/61 | 138.3 | 0.9233 |
-| claude-opus-5-5 | dotnet | 78/78 | 66/66 | 130.3 | 0.9813 |
-| claude-opus-5-5 | node | 78/78 | 64/64 | 121.4 | 0.9448 |
-| claude-sonnet-5-6 | java | 78/78 | 60/60 | 77.6 | 0.4161 |
-| claude-sonnet-5-6 | dotnet | 78/78 | 60/60 | 56.8 | 0.3477 |
-| claude-sonnet-5-6 | node | 78/78 | 60/60 | 57.2 | 0.3776 |
-| claude-haiku-5-5 | java | 78/78 | 64/64 | 160.3 | 0.1108 |
-| claude-haiku-5-5 | dotnet | 78/78 | 68/68 | 151.8 | 0.0990 |
-| claude-haiku-5-5 | node | 78/78 | 66/66 | 105.5 | 0.0582 |
-
-Totals: opus-5-6 $2.43, opus-5-5 $2.85, sonnet-5-6 $1.14, haiku-5-5 $0.27.
-
-Every run passed all hidden tests, so the ticket does not separate the models on correctness. One run per cell, so the time and cost gaps are weak evidence.
+- Every run passed every hidden test, so correctness does not separate the models on these three tickets. Time and cost do.
+- Two slow runs are visible in the records and the median absorbs them: T-001 dotnet claude-opus-5-5 run 1 took 762 s, and T-002 node claude-opus-5-5 run 3 took 852 s. Neither was a tooling failure and neither was rerun.
+- The number of existing tests counted after a run differs between runs, because agents add their own tests and the bench counts them. It is in each record, not in this table.
+- Cost is the `total_cost_usd` the claude CLI reports for each run.
